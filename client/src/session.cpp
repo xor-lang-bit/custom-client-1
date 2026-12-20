@@ -254,6 +254,25 @@ std::vector<uint8_t> build90(const nlohmann::json& js, const nlohmann::json& rep
   nlohmann::ordered_json tmpl = t.tmpl;
   tmpl["RandomSeed1"] = js["RandomSeed1"];
   tmpl["APIsecurityToken"] = js["APIsecurityToken"];
+  // Identity fields must describe THIS session's account, not the capture
+  // account the template came from. Overwrite every template key that the
+  // joinScript also carries (plus the renamed equivalents) so UserId /
+  // UserName / DomainUserId / AccountAge etc. cannot contradict the ticket.
+  static const std::pair<const char*, const char*> kRenames[] = {
+      {"CountryRegionCode", "CountryCode"},
+      {"IsUnder13", "IsUnknownOrUnder13"},
+      {"CharacterAppearanceId", "characterAppearanceId"},
+  };
+  for (auto& [tkey, tval] : tmpl.items()) {
+    (void)tval;
+    if (js.contains(tkey)) {
+      tmpl[tkey] = js[tkey];
+    } else {
+      for (auto& [tk, jk] : kRenames) {
+        if (std::string(tkey) == tk && js.contains(jk)) tmpl[tkey] = js[jk];
+      }
+    }
+  }
   nlohmann::ordered_json ti;
   ti["SerializedClientFields"] =
       reply["joinTicket"]["SerializedClientFields"];
